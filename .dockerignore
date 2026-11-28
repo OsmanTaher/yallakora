@@ -1,0 +1,21 @@
+node_modules
+**/node_modules
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.next
+**/dist
+**/*.log
+tmp
+temp
+yallakora.md
+
+
+git init
+git add .
+git commit -m "first commit"
+git branch -M main
+git remote add origin https://github.com/yalla3ora/yallakora.git
+git push -u origin main

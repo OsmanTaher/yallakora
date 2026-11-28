@@ -1,0 +1,94 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum PaymentMethod {
+  INSTAPAY
+  VODAFONE_CASH
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
+
+enum OrderSource {
+  STOREFRONT
+  CASHIER
+}
+
+model Order {
+  id Int @id @default(autoincrement())
+
+  userId        String
+  customerName  String
+  customerPhone String
+  customerEmail String
+
+  address   String
+  notes     String?
+  adminNote String?
+
+  paymentMethod  PaymentMethod
+  transferNumber String
+  isPaid         Boolean       @default(false)
+
+  subtotal    Int
+  deliveryFee Int
+  total       Int
+
+  status OrderStatus @default(PENDING)
+  source OrderSource @default(STOREFRONT)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  telegramMessageId Int?
+
+  items OrderItem[]
+
+  @@index([userId, createdAt])
+  @@index([status, createdAt])
+  @@index([createdAt])
+  @@index([paymentMethod])
+}
+
+model OrderItem {
+  id String @id @default(uuid())
+
+  orderId Int
+  order   Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+
+  productId String
+
+  productCode  String
+  productTitle String
+  productImage String
+
+  quantity   Int
+  priceAtBuy Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OutboxEvent {
+  id          String    @id @default(uuid())
+  eventType   String
+  payload     Json
+  status      String    @default("PENDING")
+  retryCount  Int       @default(0)
+  lastError   String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  @@index([status, createdAt])
+}

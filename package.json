@@ -1,0 +1,25 @@
+{
+  "name": "yallakora",
+  "version": "1.0.0",
+  "description": "YallaKora E-commerce Monorepo",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "seed:catalog": "npm --workspace services/catalog-service run seed",
+    "build": "npm run build --workspaces --if-present"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "private": true,
+  "workspaces": [
+    "client",
+    "packages/contracts",
+    "services/auth-service",
+    "services/catalog-service",
+    "services/orders-service",
+    "services/notifications-service",
+    "services/api-gateway"
+  ]
+}

@@ -1,0 +1,29 @@
+# Environment / secrets
+.env
+.env.*
+!.env.example
+
+# Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# Next.js
+.next/
+out/
+
+# Build output
+dist/
+build/
+services/*/src/generated
+coverage/
+generate/
+
+# Local files and database backups
+*.dump
+*.backup
+*.log
+.DS_Store
+Thumbs.db
+
