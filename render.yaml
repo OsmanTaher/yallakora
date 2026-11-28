@@ -1,0 +1,169 @@
+# YallaKora production services (npm workspaces monorepo)
+# Keep this file at the repository root.
+
+envVarGroups:
+  - name: yallakora-internal-secrets
+    envVars:
+      - key: INTERNAL_SERVICE_SECRET
+        generateValue: true
+
+services:
+  # 1) Authentication API - private, reachable only by Render services.
+  - type: pserv
+    name: yallakora-auth-service
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run prisma:generate --workspace=@yallakora/auth-service &&
+      npm run build --workspace=@yallakora/auth-service
+    preDeployCommand: npm run prisma:migrate --workspace=@yallakora/auth-service
+    startCommand: node scripts/render-start.mjs auth
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: PORT
+        value: "5001"
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
+      - key: BETTER_AUTH_URL
+        fromService:
+          type: web
+          name: yallakora-api-gateway
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: TRUSTED_ORIGINS
+        sync: false
+      - key: ORDERS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-orders-service
+          property: hostport
+      - fromGroup: yallakora-internal-secrets
+
+  # 2) Product catalog API.
+  - type: pserv
+    name: yallakora-catalog-service
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run prisma:generate --workspace=@yallakora/catalog-service &&
+      npm run build --workspace=@yallakora/catalog-service
+    preDeployCommand: npm run prisma:migrate --workspace=@yallakora/catalog-service
+    startCommand: node scripts/render-start.mjs catalog
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: PORT
+        value: "5002"
+      - key: DATABASE_URL
+        sync: false
+      - fromGroup: yallakora-internal-secrets
+
+  # 3) Orders API.
+  - type: pserv
+    name: yallakora-orders-service
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build --workspace=@yallakora/contracts &&
+      npm run prisma:generate --workspace=@yallakora/orders-service &&
+      npm run build --workspace=@yallakora/orders-service
+    preDeployCommand: npm run prisma:migrate --workspace=@yallakora/orders-service
+    startCommand: node scripts/render-start.mjs orders
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: PORT
+        value: "5003"
+      - key: DATABASE_URL
+        sync: false
+      - key: AUTH_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-auth-service
+          property: hostport
+      - key: CATALOG_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-catalog-service
+          property: hostport
+      - key: RABBITMQ_URL
+        sync: false
+      - key: TRUSTED_ORIGINS
+        sync: false
+      - fromGroup: yallakora-internal-secrets
+
+  # 4) Telegram notification consumer - background worker, no HTTP port.
+  - type: worker
+    name: yallakora-notifications-worker
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build --workspace=@yallakora/contracts &&
+      npm run build --workspace=@yallakora/notifications-service
+    startCommand: node scripts/render-start.mjs notifications
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: RABBITMQ_URL
+        fromService:
+          type: pserv
+          name: yallakora-orders-service
+          envVarKey: RABBITMQ_URL
+      - key: TELEGRAM_BOT_TOKEN
+        sync: false
+      - key: TELEGRAM_CHAT_ID
+        sync: false
+      - key: TELEGRAM_MOCK
+        value: "false"
+
+  # 5) The only public backend service.
+  - type: web
+    name: yallakora-api-gateway
+    runtime: node
+    plan: 0.5c-512mb
+    region: frankfurt
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run build --workspace=@yallakora/api-gateway
+    startCommand: node scripts/render-start.mjs gateway
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "24.16.0"
+      - key: AUTH_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-auth-service
+          property: hostport
+      - key: CATALOG_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-catalog-service
+          property: hostport
+      - key: ORDERS_SERVICE_HOSTPORT
+        fromService:
+          type: pserv
+          name: yallakora-orders-service
+          property: hostport
+      - key: CORS_ORIGINS
+        sync: false
